@@ -446,3 +446,19 @@
 #account-dialog h2, #account-email { overflow-wrap:anywhere; }
 #account-stats { display:grid; grid-template-columns:1fr auto; gap:12px; margin:24px 0; }
 #account-stats dd { margin:0; font-weight:700; }
+
+#account-dialog { width: min(94vw, 430px); max-height: 90vh; overflow-y: auto; box-sizing: border-box; }
+#account-activity { border-top: 1px solid var(--line); padding-top: 16px; }
+#account-activity h3 { margin: 0 0 12px; }
+#activity-tag { max-width: 100%; margin-left: 6px; }
+.activity-toolbar, .activity-caption { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.activity-toolbar { margin: 12px 0 8px; }
+.activity-toolbar button:disabled { opacity: .35; }
+.activity-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.activity-week, .activity-caption { font-size: 12px; }
+.activity-week { margin-bottom: 5px; }
+.activity-day { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; background: var(--surface-soft); font-size: 13px; }
+.activity-day.studied { background: #236440; color: white; font-weight: bold; }
+.activity-day.future { opacity: .45; }
+.activity-day[aria-current] { outline: 1px solid currentColor; outline-offset: -2px; }
+.activity-caption { flex-wrap: wrap; }

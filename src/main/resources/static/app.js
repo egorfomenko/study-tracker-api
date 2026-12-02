@@ -349,11 +349,79 @@ $('theme-toggle')?.addEventListener('click', () => {
 
 $('editor').addEventListener('submit',async event => {event.preventDefault(); const handler = submitForm; $('save-button').disabled = true; $('form-error').textContent = ''; try {await handler(Object.fromEntries(new FormData(event.target))); $('modal').close(); await load();} catch(error) {$('form-error').textContent = error.message;} finally {$('save-button').disabled = false;}});
 $('close-modal').onclick = $('cancel-modal').onclick = () => $('modal').close();
+const activityMonthLabel = new Intl.DateTimeFormat('ru', {month: 'long', year: 'numeric'});
+let activityMonth = new Date();
+
+function currentActivityStreak(days, today) {
+  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+  if (!days.has(localDate(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let count = 0;
+  while (days.has(localDate(cursor))) {
+    count++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return count;
+}
+
+function renderActivity() {
+  const tagId = Number($('activity-tag').value);
+  const days = new Set(state.sessions
+    .filter(session => session.tagId === tagId && session.startTime)
+    .map(session => session.startTime.slice(0, 10)));
+  const today = new Date();
+  const year = activityMonth.getFullYear();
+  const month = activityMonth.getMonth();
+  const first = new Date(year, month, 1, 12);
+  const last = new Date(year, month + 1, 0, 12);
+  const todayKey = localDate(today);
+  $('activity-month').textContent = activityMonthLabel.format(first);
+  $('activity-streak').textContent = 'Дней подряд: ' + currentActivityStreak(days, today);
+  $('activity-next').disabled = year === today.getFullYear() && month === today.getMonth();
+  const cells = document.createDocumentFragment();
+  for (let day = 1; day <= last.getDate(); day++) {
+    const key = localDate(new Date(year, month, day, 12));
+    const cell = document.createElement('time');
+    cell.dateTime = key;
+    cell.textContent = day;
+    cell.className = 'activity-day';
+    if (day === 1) cell.style.gridColumnStart = (first.getDay() + 6) % 7 + 1;
+    if (days.has(key)) cell.classList.add('studied');
+    if (key > todayKey) cell.classList.add('future');
+    if (key === todayKey) cell.setAttribute('aria-current', 'date');
+    cell.title = key + (days.has(key) ? ' · было занятие' : key > todayKey ? '' : ' · без занятий');
+    cell.setAttribute('aria-label', cell.title);
+    cells.append(cell);
+  }
+  $('activity-days').replaceChildren(cells);
+}
+
+function openActivity() {
+  const select = $('activity-tag');
+  const previous = Number(select.value);
+  select.replaceChildren(...state.tags.map(tag => new Option(tag.name, tag.id)));
+  if (state.tags.some(tag => tag.id === previous)) select.value = previous;
+  $('activity-controls').hidden = !state.tags.length;
+  $('activity-empty').hidden = Boolean(state.tags.length);
+  activityMonth = new Date();
+  if (state.tags.length) renderActivity();
+}
+
+function moveActivityMonth(offset) {
+  activityMonth = new Date(activityMonth.getFullYear(), activityMonth.getMonth() + offset, 1, 12);
+  renderActivity();
+}
+
+$('activity-tag').addEventListener('change', renderActivity);
+$('activity-prev').onclick = () => moveActivityMonth(-1);
+$('activity-next').onclick = () => moveActivityMonth(1);
+
 $('profile-open').onclick = () => {
   const profile = state.profile;
   $('account-name').textContent = profile?.name || 'Профиль';
   $('account-email').textContent = profile?.email || '';
   $('account-stats').hidden = !profile;
+  $('account-activity').hidden = !profile;
+  if (profile) openActivity();
   if (profile) {
     const completed = state.sessions.filter(session => session.status === 'COMPLETED');
     $('account-done').textContent = `${state.tasks.filter(task => task.status === 'DONE').length} из ${state.tasks.length}`;

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#203b32"><title>Ритм — задачи и время</title><link rel="icon" type="image/svg+xml" href="/logo.svg?v=1"><link rel="stylesheet" href="/styles.css?v=account-1"><script src="/api.js" defer></script><script src="/app.js?v=account-1" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#203b32"><title>Ритм — задачи и время</title><link rel="icon" type="image/svg+xml" href="/logo.svg?v=1"><link rel="stylesheet" href="/styles.css?v=activity-1"><script src="/api.js" defer></script><script src="/app.js?v=activity-1" defer></script></head>
 <body>
 <aside class="sidebar"><a class="brand" href="/"><img class="brand-logo" src="/logo.svg?v=1" alt="" width="40" height="40"><span>ритм<span class="brand-dot">.</span></span></a><button type="button" id="profile-open" class="account-link"><span class="account-avatar" aria-hidden="true">◉</span><span><small>Мой профиль</small><strong id="profile-name">Открыть профиль</strong></span></button><p class="sidebar-caption">Рабочее пространство</p><nav aria-label="Разделы"><button data-view="tasks" class="nav active">▦ <span>Мои задачи</span></button><button data-view="calendar" class="nav">▦ <span>Календарь</span></button><button data-view="sessions" class="nav">◷ <span>Учебные сессии</span></button><button data-view="tags" class="nav">◇ <span>Теги</span></button><button data-view="leaders" class="nav">↗ <span>Рейтинг</span></button></nav></aside>
 <main><header><div><p class="eyebrow" id="date-label"></p><h1 id="page-title">Мои задачи</h1></div><div class="header-actions">
@@ -31,6 +31,22 @@
   <div class="modal-heading"><h2 id="account-name">Профиль</h2><button type="button" id="account-close" class="icon" aria-label="Закрыть">×</button></div>
   <p id="account-email"></p>
   <dl id="account-stats"><dt>Задач завершено</dt><dd id="account-done"></dd><dt>Сессий завершено</dt><dd id="account-sessions"></dd><dt>Время занятий</dt><dd id="account-duration"></dd></dl>
+  <section id="account-activity" aria-labelledby="activity-title" hidden>
+    <h3 id="activity-title">Активность по тегам</h3>
+    <p id="activity-empty">Добавь тег, чтобы отслеживать дни занятий.</p>
+    <div id="activity-controls">
+      <label for="activity-tag">Тег</label>
+      <select id="activity-tag"></select>
+      <div class="activity-toolbar">
+        <button type="button" id="activity-prev" class="icon" aria-label="Предыдущий месяц">‹</button>
+        <strong id="activity-month" aria-live="polite"></strong>
+        <button type="button" id="activity-next" class="icon" aria-label="Следующий месяц">›</button>
+      </div>
+      <div class="activity-grid activity-week" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+      <div id="activity-days" class="activity-grid"></div>
+      <p class="activity-caption"><span>Зелёный — день занятия</span><strong id="activity-streak"></strong></p>
+    </div>
+  </section>
   <p id="account-error" role="alert"></p>
   <button type="button" id="account-logout" class="secondary">Выйти из аккаунта</button>
 </dialog>

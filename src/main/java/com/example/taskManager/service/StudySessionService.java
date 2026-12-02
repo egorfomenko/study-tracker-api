@@ -153,10 +153,6 @@ public class StudySessionService {
         return toResponse(session);
     }
 
-
-
-
-
     //Вспомогательные метод
     private StudySessionResponseDto toResponse(StudySession session){
         Long userId = (session.getUser() != null) ? session.getUser().getId() : null;

@@ -126,9 +126,6 @@ public class TaskService {
         Task task = taskRepository.findByIdAndUser_Id(id, user.getId())
                 .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + id));
 
-        if(studySessionRepository.existsByTaskId(task.getId())){
-            throw new InvalidRequestException("Task is used by study sessions");
-        }
 
         taskRepository.delete(task);
         return toResponse(task);
