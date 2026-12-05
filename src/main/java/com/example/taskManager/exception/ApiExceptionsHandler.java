@@ -1,5 +1,7 @@
 package com.example.taskManager.exception;
 
+import jakarta.persistence.Column;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -81,6 +83,26 @@ public class ApiExceptionsHandler {
         );
         problemDetail.setTitle("Был вызван конфликт");
 
+        return problemDetail;
+    }
+
+    @ExceptionHandler(RoomNotFoundException.class)
+    public ProblemDetail roomNotFoundException(){
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND,
+                "Комната с таким id не найдена"
+        );
+        problemDetail.setTitle("Комната не найдена");
+        return problemDetail;
+    }
+
+    @ExceptionHandler(RoomAccessDeniedException.class)
+    public ProblemDetail roomAccessDeniedException(){
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN,
+                "Только владелец может удалить комнату"
+        );
+        problemDetail.setTitle("Доступ к комнате запрещен");
         return problemDetail;
     }
 
