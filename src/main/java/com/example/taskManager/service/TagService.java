@@ -75,6 +75,9 @@ public class TagService {
         }
 
         Tag tag = toEntity(request, user);
+        if (request.dailyGoalMinutes() != null) {
+            tag.setDailyGoalMinutes(request.dailyGoalMinutes());
+        }
         tag = tagRepository.save(tag);
 
         return toResponse(tag);
@@ -91,6 +94,9 @@ public class TagService {
 
         tag.setName(request.name());
         tag.setColorHex(request.colorHex());
+        if (request.dailyGoalMinutes() != null) {
+            tag.setDailyGoalMinutes(request.dailyGoalMinutes());
+        }
 
         return toResponse(tag);
     }
@@ -119,7 +125,8 @@ public class TagService {
                 tag.getId(),
                 tag.getName(),
                 tag.getColorHex(),
-                userId
+                userId,
+                tag.getDailyGoalMinutes()
         );
     }
 

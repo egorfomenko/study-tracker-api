@@ -4,6 +4,7 @@ public record TagResponseDto (
         Long id,
         String name,
         String colorHex,
-        Long userId
+        Long userId,
+        int dailyGoalMinutes
 ) {
 }

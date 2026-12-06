@@ -16,6 +16,10 @@ public class Tag {
     
     @Column(name = "color")
     private String colorHex;
+
+    @Column(name = "daily_goal_minutes", nullable = false)
+    private int dailyGoalMinutes;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
@@ -52,6 +56,14 @@ public class Tag {
 
     public void setColorHex(String colorHex) {
         this.colorHex = colorHex;
+    }
+
+    public int getDailyGoalMinutes() {
+        return dailyGoalMinutes;
+    }
+
+    public void setDailyGoalMinutes(int dailyGoalMinutes) {
+        this.dailyGoalMinutes = dailyGoalMinutes;
     }
 
     public User getUser() {

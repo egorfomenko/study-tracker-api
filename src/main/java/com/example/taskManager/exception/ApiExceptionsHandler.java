@@ -97,10 +97,10 @@ public class ApiExceptionsHandler {
     }
 
     @ExceptionHandler(RoomAccessDeniedException.class)
-    public ProblemDetail roomAccessDeniedException(){
+    public ProblemDetail roomAccessDeniedException(RoomAccessDeniedException exception){
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.FORBIDDEN,
-                "Только владелец может удалить комнату"
+                exception.getMessage()
         );
         problemDetail.setTitle("Доступ к комнате запрещен");
         return problemDetail;

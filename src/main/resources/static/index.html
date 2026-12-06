@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#203b32"><title>Ритм — задачи и время</title><link rel="icon" type="image/svg+xml" href="/logo.svg?v=1"><link rel="stylesheet" href="/styles.css?v=activity-1"><script src="/api.js" defer></script><script src="/app.js?v=activity-1" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#203b32"><title>Ритм — задачи и время</title><link rel="icon" type="image/svg+xml" href="/logo.svg?v=1"><link rel="stylesheet" href="/styles.css?v=tag-goals-1"><script src="/api.js" defer></script><script src="/app.js?v=tag-goals-1" defer></script></head>
 <body>
-<aside class="sidebar"><a class="brand" href="/"><img class="brand-logo" src="/logo.svg?v=1" alt="" width="40" height="40"><span>ритм<span class="brand-dot">.</span></span></a><button type="button" id="profile-open" class="account-link"><span class="account-avatar" aria-hidden="true">◉</span><span><small>Мой профиль</small><strong id="profile-name">Открыть профиль</strong></span></button><p class="sidebar-caption">Рабочее пространство</p><nav aria-label="Разделы"><button data-view="tasks" class="nav active">▦ <span>Мои задачи</span></button><button data-view="calendar" class="nav">▦ <span>Календарь</span></button><button data-view="sessions" class="nav">◷ <span>Учебные сессии</span></button><button data-view="tags" class="nav">◇ <span>Теги</span></button><button data-view="leaders" class="nav">↗ <span>Рейтинг</span></button></nav></aside>
+<aside class="sidebar"><a class="brand" href="/"><img class="brand-logo" src="/logo.svg?v=1" alt="" width="40" height="40"><span>ритм<span class="brand-dot">.</span></span></a><button type="button" id="profile-open" class="account-link"><span class="account-avatar" aria-hidden="true">◉</span><span><small>Мой профиль</small><strong id="profile-name">Открыть профиль</strong></span></button><p class="sidebar-caption">Рабочее пространство</p><nav aria-label="Разделы"><button data-view="tasks" class="nav active">▦ <span>Мои задачи</span></button><button data-view="calendar" class="nav">▦ <span>Календарь</span></button><button data-view="sessions" class="nav">◷ <span>Учебные сессии</span></button><button data-view="tags" class="nav">◇ <span>Теги</span></button><button data-view="leaders" class="nav">↗ <span>Рейтинг</span></button><button data-view="rooms" class="nav">▤ <span>Комнаты</span></button></nav></aside>
 <main><header><div><p class="eyebrow" id="date-label"></p><h1 id="page-title">Мои задачи</h1></div><div class="header-actions">
   <label class="timer-style-control" for="timer-style">
     <span>Цвет оформления</span>
@@ -25,7 +25,47 @@
   </div>
 </div></header><div id="notice" role="status" hidden></div><section class="stats" aria-label="Статистика"><article><span>Всего задач</span><strong id="stat-total">—</strong><small>в твоём пространстве</small></article><article><span>Завершено</span><strong id="stat-done">—</strong><small>задач выполнено</small></article><article><span>Время фокуса</span><strong id="stat-time">—</strong><small>за всё время</small></article></section>
 <section class="focus"><div><span class="eyebrow">ТАЙМЕР</span><h2 id="focus-title">Учебная сессия</h2><p id="focus-description">Выбери направление и начни учебную сессию.</p></div><div class="focus-controls"><p id="pomodoro-status" role="status"></p><strong id="timer" aria-live="off">00:00:00</strong><button id="session-action">▶ Начать сессию</button></div></section>
-<section class="workspace"><div class="section-heading"><h2 id="section-title">Список задач</h2><button id="create-button" class="primary">＋ Новая задача</button></div><div id="filters"><input id="search" type="search" placeholder="Поиск по названию…" aria-label="Поиск задач"><select id="status-filter" aria-label="Статус"><option value="">Все статусы</option value="CREATED">Новые</option><option value="IN_PROGRESS">В работе</option><option value="DONE">Завершённые</option></select><select id="tag-filter" aria-label="Тег"><option value="">Все теги</option></select></div><div id="content" aria-live="polite"><div class="empty">Загружаем твоё пространство…</div></div></section></main>
+<section class="workspace" id="workspace"><div class="section-heading"><h2 id="section-title">Список задач</h2><button id="create-button" class="primary">＋ Новая задача</button></div><div id="filters"><input id="search" type="search" placeholder="Поиск по названию…" aria-label="Поиск задач"><select id="status-filter" aria-label="Статус"><option value="">Все статусы</option value="CREATED">Новые</option><option value="IN_PROGRESS">В работе</option><option value="DONE">Завершённые</option></select><select id="tag-filter" aria-label="Тег"><option value="">Все теги</option></select></div><div id="content" aria-live="polite"><div class="empty">Загружаем твоё пространство…</div></div></section>
+<section id="rooms-workspace" hidden>
+  <p id="rooms-feedback" class="rooms-feedback" role="status" hidden></p>
+  <div class="rooms-layout">
+    <section class="rooms-panel" aria-labelledby="my-rooms-title">
+      <h2 id="my-rooms-title">Мои комнаты</h2>
+      <form id="room-create-form" class="rooms-form">
+        <label for="room-create-name">Название новой комнаты</label>
+        <div class="rooms-input-row">
+          <input id="room-create-name" type="text" maxlength="255" required>
+          <button class="primary" type="submit">Создать</button>
+        </div>
+      </form>
+      <div id="my-rooms" class="rooms-list" aria-live="polite"></div>
+    </section>
+    <section class="rooms-panel" aria-labelledby="room-search-title">
+      <h2 id="room-search-title">Поиск комнат</h2>
+      <form id="room-search-form" class="rooms-form">
+        <label for="room-search-name">Название или его часть</label>
+        <div class="rooms-input-row">
+          <input id="room-search-name" type="search" required>
+          <button class="secondary" type="submit">Найти</button>
+        </div>
+      </form>
+      <div id="room-results" class="rooms-list" aria-live="polite"></div>
+    </section>
+  </div>
+</section>
+</main>
+<dialog id="room-dialog" aria-labelledby="room-dialog-name">
+  <div class="modal-heading room-dialog-heading">
+    <h2 id="room-dialog-name"></h2>
+    <form method="dialog"><button class="icon" aria-label="Закрыть комнату">×</button></form>
+  </div>
+  <h3 id="room-members-heading">Участники</h3>
+  <p id="room-dialog-status" role="status" hidden></p>
+  <div id="room-members" aria-labelledby="room-members-heading"></div>
+  <div class="room-dialog-actions">
+    <button id="room-dialog-action" type="button" class="secondary" hidden></button>
+  </div>
+</dialog>
 <dialog id="modal"><form id="editor"><div class="modal-heading"><h2 id="modal-title"></h2><button type="button" id="close-modal" class="icon" aria-label="Закрыть">×</button></div><div id="fields"></div><p id="form-error" role="alert"></p><div class="modal-actions"><button type="button" id="cancel-modal" class="secondary">Отмена</button><button type="submit" id="save-button" class="primary">Сохранить</button></div></form></dialog>
 <dialog id="account-dialog" aria-labelledby="account-name">
   <div class="modal-heading"><h2 id="account-name">Профиль</h2><button type="button" id="account-close" class="icon" aria-label="Закрыть">×</button></div>
@@ -44,7 +84,7 @@
       </div>
       <div class="activity-grid activity-week" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
       <div id="activity-days" class="activity-grid"></div>
-      <p class="activity-caption"><span>Зелёный — день занятия</span><strong id="activity-streak"></strong></p>
+      <p class="activity-caption"><span id="activity-legend">Зелёный — день занятия</span><strong id="activity-streak"></strong></p>
     </div>
   </section>
   <p id="account-error" role="alert"></p>

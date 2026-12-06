@@ -58,6 +58,7 @@ async function load() {
     $('profile-name').textContent = profile.name;
     $('tag-filter').innerHTML = '<option value="">Все теги</option>' + tagOptions();
     render();
+    if ($('account-dialog').open && state.tags.length) renderActivity();
   } catch (error) {if (version === loadVersion) {notice(error.message); $('content').innerHTML = '<div class="empty"><strong>Не удалось загрузить данные</strong>Проверь подключение к базе и нажми «Обновить».</div>';}}
   finally {if (version === loadVersion) {state.loading = false; $('refresh').disabled = false;}}
 }
@@ -71,6 +72,9 @@ function render() {
   $('stat-time').textContent = duration(completedSeconds);
   const titles = {tasks:['Мои задачи','Список задач','＋ Новая задача'],sessions:['Учебные сессии','История сессий','▶ Новая сессия'],tags:['Мои теги','Направления учёбы','＋ Новый тег'],leaders:['Рейтинг','Время, которое стало знаниями',null]};
   titles.calendar = ['Календарь', 'Задачи и дедлайны', '＋ Новая задача'];
+  titles.rooms = ['Комнаты', '', null];
+  $('workspace').hidden = state.view === 'rooms';
+  $('rooms-workspace').hidden = state.view !== 'rooms';
   const [title, section, create] = titles[state.view];
   $('page-title').textContent = title; $('section-title').textContent = section;
   $('create-button').hidden = !create; $('create-button').textContent = create || '';
@@ -90,9 +94,24 @@ function render() {
 }
 function color(value) {return /^#[0-9a-f]{6}$/i.test(value || '') ? value : '#8b9e7b';}
 function empty(title, text) {return `<div class="empty"><strong>${title}</strong>${text}</div>`;}
+function dailyTagTotals() {
+  const totals = new Map();
+  for (const session of state.sessions) {
+    if (session.status !== 'COMPLETED' || !session.tagId || !session.endTime) continue;
+    const key = `${session.tagId}/${session.endTime.slice(0, 10)}`;
+    totals.set(key, (totals.get(key) || 0) + (Number(session.durationSeconds) || 0));
+  }
+  return totals;
+}
+
 function renderTags() {
+  const totals = dailyTagTotals();
+  const today = localDate(new Date());
   const tagRows = state.tags.map(tag => {
     const taskCount = state.tasks.filter(task => task.tagId === tag.id).length;
+    const goal = tag.dailyGoalMinutes * 60;
+    const elapsed = totals.get(`${tag.id}/${today}`) || 0;
+    const complete = elapsed >= goal;
 
     return `
       <article class="tag-row">
@@ -103,6 +122,11 @@ function renderTags() {
             <span>Задач: ${taskCount}</span>
             <span>Время занятий: ${duration(tag.totalDurationSeconds)}</span>
           </div>
+          ${goal > 0 ? `<div class="tag-goal">
+            <span>Сегодня · ${duration(elapsed)} / ${duration(goal)}</span>
+            <strong class="${complete ? 'tag-goal-complete' : ''}">${complete ? 'Выполнено' : 'В процессе'}</strong>
+            <progress aria-label="Дневная цель по тегу ${escapeHtml(tag.name)}" max="${goal}" value="${Math.min(elapsed, goal)}"></progress>
+          </div>` : ''}
         </div>
         <button class="icon" data-action="edit-tag" data-id="${tag.id}" aria-label="Изменить тег">✎</button>
         <button class="icon" data-action="delete-tag" data-id="${tag.id}" aria-label="Удалить тег">×</button>
@@ -268,7 +292,11 @@ function requireUser() {return Boolean(state.profile);}
 function requireTags() {if (!requireUser()) return false; if (!state.tags.length) {notice('Сначала создай тег — он нужен для задач и сессий.'); tagEditor(); return false;} return true;}
 function tagEditor(tag) {
  if (!requireUser()) return;
- openModal(tag ? 'Изменить тег' : 'Новый тег', field('Название',`<input name="name" required maxlength="100" value="${escapeHtml(tag?.name)}" placeholder="Например, Java">`) + field('Цвет',`<input name="colorHex" type="color" value="${color(tag?.colorHex || '#7e9768')}">`), data => api(tag ? `/tags/${tag.id}` : '/tags',tag ? 'PUT':'POST',data));
+ openModal(tag ? 'Изменить тег' : 'Новый тег', field('Название',`<input name="name" required maxlength="100" value="${escapeHtml(tag?.name)}" placeholder="Например, Java">`) + field('Цвет',`<input name="colorHex" type="color" value="${color(tag?.colorHex || '#7e9768')}">`)
+   + field('Дневная цель, мин (0 — без цели)', `<input name="dailyGoalMinutes" type="number" min="0" max="1440" step="1" value="${tag?.dailyGoalMinutes || 0}">`),
+   data => api(tag ? `/tags/${tag.id}` : '/tags', tag ? 'PUT' : 'POST', {
+     ...data, dailyGoalMinutes: Number(data.dailyGoalMinutes)
+   }));
 }
 function taskEditor(task, deadlineDate = '') {
  if (!requireTags()) return;
@@ -365,9 +393,17 @@ function currentActivityStreak(days, today) {
 
 function renderActivity() {
   const tagId = Number($('activity-tag').value);
-  const days = new Set(state.sessions
-    .filter(session => session.tagId === tagId && session.startTime)
-    .map(session => session.startTime.slice(0, 10)));
+  const goal = Number(state.tags.find(tag => tag.id === tagId)?.dailyGoalMinutes || 0) * 60;
+  const tagTotals = new Map();
+  for (const [key, seconds] of dailyTagTotals()) {
+    if (key.startsWith(`${tagId}/`)) tagTotals.set(key.split('/')[1], seconds);
+  }
+  const days = goal > 0
+    ? new Set([...tagTotals].filter(([, seconds]) => seconds >= goal).map(([day]) => day))
+    : new Set(state.sessions
+      .filter(session => session.tagId === tagId && session.startTime)
+      .map(session => session.startTime.slice(0, 10)));
+  $('activity-legend').textContent = goal > 0 ? 'Зелёный — цель выполнена' : 'Зелёный — день занятия';
   const today = new Date();
   const year = activityMonth.getFullYear();
   const month = activityMonth.getMonth();
@@ -386,9 +422,13 @@ function renderActivity() {
     cell.className = 'activity-day';
     if (day === 1) cell.style.gridColumnStart = (first.getDay() + 6) % 7 + 1;
     if (days.has(key)) cell.classList.add('studied');
+    const elapsed = tagTotals.get(key) || 0;
+    if (goal > 0 && elapsed > 0 && elapsed < goal) cell.classList.add('partial');
     if (key > todayKey) cell.classList.add('future');
     if (key === todayKey) cell.setAttribute('aria-current', 'date');
-    cell.title = key + (days.has(key) ? ' · было занятие' : key > todayKey ? '' : ' · без занятий');
+    const activity = days.has(key) ? 'было занятие' : 'без занятий';
+    const progress = `${duration(elapsed)} / ${duration(goal)}${days.has(key) ? ' · цель выполнена' : ''}`;
+    cell.title = key > todayKey ? key : `${key} · ${goal > 0 ? progress : activity}`;
     cell.setAttribute('aria-label', cell.title);
     cells.append(cell);
   }
@@ -443,12 +483,16 @@ $('account-logout').onclick = async event => {
     button.disabled = false;
   }
 };
-$('refresh').onclick = load;
+$('refresh').onclick = () => state.view === 'rooms' ? refreshRooms() : load();
 $('create-button').onclick = () => {if (state.view === 'tasks' || state.view === 'calendar') {
   taskEditor(undefined, state.view === 'calendar' ? selectedDate : '');
 } if (state.view === 'tags') tagEditor(); if (state.view === 'sessions') sessionEditor();};
 $('session-action').onclick = () => {const session = activeSession(); if (session) mutate(() => api(`/sessions/${session.id}/stop`,'POST')); else sessionEditor();};
-document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {state.view = button.dataset.view; render();});
+document.querySelectorAll('[data-view]').forEach(button => button.onclick = () => {
+  state.view = button.dataset.view;
+  render();
+  if (state.view === 'rooms') refreshRooms();
+});
 ['search','status-filter','tag-filter'].forEach(id => $(id).addEventListener(id === 'search' ? 'input' : 'change', renderTasks));
 $('content').addEventListener('click',event => {
  const button = event.target.closest('[data-action]');
@@ -516,3 +560,246 @@ $('lofi-toggle').addEventListener('click', async () => {
 lofiAudio.addEventListener('play', updateLofiButton);
 lofiAudio.addEventListener('pause', updateLofiButton);
 lofiAudio.addEventListener('error', () => { updateLofiButton(); notice('Не удалось загрузить lofi-трек.'); });
+
+
+let roomSearch = '';
+let roomsBusy = false;
+
+function roomFeedback(message = '', isError = false) {
+  const feedback = $('rooms-feedback');
+  feedback.textContent = message;
+  feedback.hidden = !message;
+  feedback.classList.toggle('rooms-error', isError);
+}
+
+function renderRoomList(target, rooms, isSearch) {
+  if (!rooms.length) {
+    target.innerHTML = isSearch
+      ? empty('Комнаты не найдены', 'Попробуй другое название.')
+      : empty('Пока нет комнат', 'Создай комнату или найди подходящую в поиске.');
+    return;
+  }
+
+  target.innerHTML = rooms.map(room => {
+    const id = escapeHtml(room.id);
+    const name = escapeHtml(room.name);
+    return `<article class="room-row" data-room-id="${id}">
+      ${isSearch
+        ? `<strong class="task-title">${name}</strong>
+           <button class="primary" type="button" data-room-action="join">Вступить</button>`
+        : `<button class="room-open" type="button" data-room-action="open">
+             <span class="room-open-icon" aria-hidden="true">▤</span>
+             <span class="task-title">${name}</span>
+             <span class="room-chevron" aria-hidden="true">›</span>
+           </button>`}
+    </article>`;
+  }).join('');
+}
+
+async function loadMyRooms() {
+  $('my-rooms').textContent = 'Загружаем комнаты…';
+  try {
+    renderRoomList($('my-rooms'), await api('/rooms'), false);
+  } catch (error) {
+    $('my-rooms').textContent = 'Список комнат недоступен.';
+    throw error;
+  }
+}
+
+async function loadRoomSearch() {
+  if (!roomSearch) {
+    $('room-results').textContent = '';
+    return;
+  }
+  $('room-results').textContent = 'Ищем комнаты…';
+  try {
+    const params = new URLSearchParams({name: roomSearch});
+    renderRoomList($('room-results'), await api(`/rooms/search?${params}`), true);
+  } catch (error) {
+    $('room-results').textContent = 'Результаты поиска недоступны.';
+    throw error;
+  }
+}
+
+async function withRoomsBusy(action) {
+  if (roomsBusy) return;
+  roomsBusy = true;
+  const panel = $('rooms-workspace');
+  const setBusy = busy => {
+    panel.toggleAttribute('inert', busy);
+    panel.setAttribute('aria-busy', String(busy));
+  };
+  const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+  roomFeedback();
+  setBusy(true);
+  try {
+    await action();
+  } catch (error) {
+    roomFeedback(error.message, true);
+  } finally {
+    setBusy(false);
+    roomsBusy = false;
+    if (focused && document.activeElement === document.body && state.view === 'rooms') {
+      (focused.isConnected ? focused : $('room-search-name')).focus();
+    }
+  }
+}
+
+async function loadRoomPanels() {
+  const results = await Promise.allSettled([loadMyRooms(), loadRoomSearch()]);
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
+function refreshRooms() {
+  return withRoomsBusy(loadRoomPanels);
+}
+
+async function updateRooms(action, message) {
+  if (await action() === false) return;
+  try {
+    await loadRoomPanels();
+    roomFeedback(message);
+  } catch (error) {
+    roomFeedback(`${message} Не удалось обновить списки. ${error.message}`, true);
+  }
+}
+
+$('room-create-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('room-create-name');
+  const name = input.value.trim();
+  if (!name) {
+    roomFeedback('Введи название комнаты.', true);
+    input.focus();
+    return;
+  }
+  withRoomsBusy(() => updateRooms(async () => {
+    await api('/rooms', 'POST', {name});
+    input.value = '';
+  }, 'Комната создана.'));
+});
+
+$('room-search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('room-search-name');
+  const name = input.value.trim();
+  if (!name) {
+    roomFeedback('Введи название для поиска.', true);
+    input.focus();
+    return;
+  }
+  withRoomsBusy(() => {
+    roomSearch = name;
+    return loadRoomSearch();
+  });
+});
+
+$('room-search-name').addEventListener('input', event => {
+  if (!event.target.value.trim()) {
+    roomSearch = '';
+    $('room-results').textContent = '';
+  }
+});
+
+$('rooms-workspace').addEventListener('click', event => {
+  const button = event.target.closest('[data-room-action]');
+  if (!button || roomsBusy) return;
+  const {roomId} = button.closest('[data-room-id]').dataset;
+  const path = `/rooms/${encodeURIComponent(roomId)}`;
+  if (button.dataset.roomAction === 'join') {
+    withRoomsBusy(() => updateRooms(() => api(`${path}/members`, 'POST'), 'Ты вступил в комнату.'));
+  } else {
+    openRoom(path, button.querySelector('.task-title').textContent);
+  }
+});
+
+let openedRoom = null;
+
+function roomDialogStatus(message = '', isError = false) {
+  const status = $('room-dialog-status');
+  status.textContent = message;
+  status.hidden = !message;
+  status.classList.toggle('rooms-error', isError);
+}
+
+function renderRoomMembers(members, viewerId) {
+  $('room-members-heading').textContent = `Участники · ${members.length}`;
+  $('room-members').innerHTML = members.map(member => {
+    const name = escapeHtml(member.name);
+    const initial = escapeHtml(Array.from(member.name.trim())[0]?.toUpperCase() || '•');
+    const isViewer = String(member.userId) === String(viewerId);
+    const time = Number(member.totalDurationSeconds) || 0;
+    return `<details class="room-member">
+      <summary>
+        <span class="room-member-avatar" aria-hidden="true">${initial}</span>
+        <span class="room-member-name">${name}${isViewer ? ' · ты' : ''}</span>
+        ${member.owner ? '<span class="room-owner">Владелец</span>' : ''}
+        <span class="room-chevron" aria-hidden="true">›</span>
+      </summary>
+      <dl class="room-member-stats">
+        <dt>Время завершённых сессий за всё время</dt>
+        <dd>${time ? duration(time) : 'Нет завершённых сессий'}</dd>
+      </dl>
+    </details>`;
+  }).join('');
+}
+
+async function openRoom(path, name) {
+  const room = {path};
+  openedRoom = room;
+  const dialog = $('room-dialog');
+  const action = $('room-dialog-action');
+  $('room-dialog-name').textContent = name;
+  $('room-members-heading').textContent = 'Участники';
+  $('room-members').textContent = '';
+  action.hidden = true;
+  action.disabled = false;
+  roomDialogStatus('Загружаем участников…');
+  dialog.showModal();
+  try {
+    const [members, profile] = await Promise.all([
+      api(`${path}/members`),
+      state.profile ?? api('/users/me')
+    ]);
+    if (openedRoom !== room || !dialog.open) return;
+    renderRoomMembers(members, profile.id);
+    const viewer = members.find(member => String(member.userId) === String(profile.id));
+    if (viewer) {
+      room.owner = viewer.owner;
+      action.textContent = room.owner ? 'Удалить комнату' : 'Выйти из комнаты';
+      action.classList.toggle('room-delete', room.owner);
+      action.hidden = false;
+    }
+    roomDialogStatus();
+  } catch (error) {
+    if (openedRoom === room && dialog.open) roomDialogStatus(error.message, true);
+  }
+}
+
+$('room-dialog-action').addEventListener('click', async event => {
+  if (!openedRoom || roomsBusy) return;
+  const room = openedRoom;
+  if (room.owner && !confirm('Удалить комнату для всех участников?')) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  roomDialogStatus();
+  const path = room.owner ? room.path : `${room.path}/members/me`;
+  const message = room.owner ? 'Комната удалена.' : 'Ты вышел из комнаты.';
+  try {
+    await withRoomsBusy(() => updateRooms(async () => {
+      try {
+        await api(path, 'DELETE');
+      } catch (error) {
+        if (openedRoom === room && $('room-dialog').open) {
+          roomDialogStatus(error.message, true);
+          return false;
+        }
+        throw error;
+      }
+      if (openedRoom === room && $('room-dialog').open) $('room-dialog').close();
+    }, message));
+  } finally {
+    if (openedRoom === room) button.disabled = false;
+  }
+});
